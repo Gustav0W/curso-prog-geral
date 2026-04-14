@@ -1,0 +1,198 @@
+local Board = require("board")
+local Config = require("const")
+
+local Minesweeper = {}
+
+function Minesweeper.create()
+  local ms = {}
+
+  print("--- CAMPO MINADO ---")
+  print("1 - Facil")
+  print("2 - Medio")
+  print("3 - Dificil")
+  print("4 - Expert")
+  io.write("Qual dificuldade deseja: ")
+  local answer = io.read()
+
+  local difficultyId = {
+    ["1"] = "easy",
+    ["2"] = "medium",
+    ["3"] = "hard",
+    ["4"] = "expert",
+    ["cheat"] = "expert"
+  }
+
+  local key = difficultyId[answer] or "easy"
+  local gameMinesweeper
+
+  for _, game in pairs(Config.games) do
+    if game.name == "Minesweeper" then
+      gameMinesweeper = game
+    end
+  end
+
+  local config = gameMinesweeper.difficulties[key]
+
+  ms.isCheating = (answer == "cheat")
+
+  ms.rows = config.rows
+  ms.cols = config.cols
+  ms.minesCount = config.mines
+
+  ms.totalCells = ms.rows * ms.cols
+  ms.cellsToWin = ms.totalCells - ms.minesCount
+  ms.openedCells = 0
+
+  ms.board = Board.create(ms.rows, ms.cols, "-")
+
+  setmetatable(ms, { __index = Minesweeper})
+  return ms
+end
+
+function Minesweeper:isValid(row, column)
+  if row >= 1 and row <= self.rows and column >= 1 and column <= self.cols then
+    return true
+  end
+end
+
+function Minesweeper:plantMines(firstRow, firstCol)
+  self.mines = {}
+  for i = 1, self.rows do
+    self.mines[i] = {}
+    for j = 1, self.cols do
+      self.mines[i][j] = false
+    end
+  end
+
+  local planted = 0
+  math.randomseed(os.time())
+
+  while planted < self.minesCount do
+    local plantRow = math.random(1, self.rows)
+    local plantColumn = math.random(1, self.cols)
+
+    local firstPlayer = (plantRow >= firstRow - 1 and plantRow <= firstRow + 1) and
+                        (plantColumn >= firstCol - 1 and plantColumn <= firstCol + 1)
+
+    if not self.mines[plantRow][plantColumn] then
+      self.mines[plantRow][plantColumn] = true
+      planted = planted + 1
+    end
+  end
+end
+
+function Minesweeper:countAround(row, column)
+  local count = 0
+
+  for i = row - 1, row + 1 do
+    for j = column - 1, column + 1 do
+      if self:isValid(i, j) and self.mines[i][j] then
+        count = count + 1
+      end
+    end
+  end
+
+    return count
+end
+
+function Minesweeper:playerRound(row, col)
+  if not self:isValid(row, col) then
+    return true
+  end
+
+  if self.board.data[row][col] ~= "-" then
+    return true
+  end
+
+  if self.mines[row][col] then
+    print("CABUUUUUMMMM INSANE EXPLOSIONS")
+    return false
+  end
+
+  local neighborBombCount = self:countAround(row, col)
+  self.board.data[row][col] = tostring(neighborBombCount)
+
+  self.openedCells = self.openedCells + 1
+
+  if neighborBombCount == 0 then
+    for i = row - 1, row + 1 do
+      for j = col - 1, col + 1 do
+        self:playerRound(i, j)
+      end
+    end
+  end
+
+  return true
+end
+
+function Minesweeper:toggleFlag(row, col)
+  if not self:isValid(row, col) then
+    return true
+  end
+
+  local current = self.board.data[row][col]
+
+  if current == "-" then
+    self.board.data[row][col] = "F"
+  elseif current == "F" then
+    self.board.data[row][col] = "-"
+  end
+end
+
+function Minesweeper:run()
+  local isFirstMove = true
+  local keepPlaying = true
+
+  while keepPlaying do
+    self.board:draw()
+
+    if self.openedCells == self.cellsToWin then
+      print("Congratulations! You won!")
+      break
+    end
+
+    print("O - Open cell | F - Put/Remove a flag")
+    io.write("Type an action: ")
+    local action = io.read():upper()
+
+    io.write("Type the row: ")
+    local rowInput = io.read()
+    local row = tonumber(rowInput)
+
+    io.write("Type the column: ")
+    local colInput = io.read()
+    local col = tonumber(colInput)
+
+    if row and col then
+      if not self:isValid(row, col) then
+        print ("Invalid coordinates! Please choose a row/column within the board limits.")
+
+      elseif action == "O" then
+        if isFirstMove then
+          self:plantMines(row, col)
+          isFirstMove = false
+        end
+
+        if self.board.data[row][col] == "F" then
+          print("You can't open a cell with a flag! Remove it first")
+        elseif self.board.data[row][col] ~= "-" then
+          print("You've already played in this space!")
+        else
+          if not self:playerRound(row, col) then
+            self.board:draw()
+            print("You lost!")
+            keepPlaying = false
+          end
+        end
+      elseif action == "F" then
+        self:toggleFlag(row, col)
+      else
+        print("Invalid Action (O or F)")
+      end
+    else
+      print("Invalid Coordinates")
+    end
+  end
+end
+
+return Minesweeper
