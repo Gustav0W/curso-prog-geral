@@ -43,6 +43,10 @@ function Minesweeper.create()
   ms.cellsToWin = ms.totalCells - ms.minesCount
   ms.openedCells = 0
 
+  ms.flagsPlaced = 0
+  ms.starTime = nil
+  ms.totalMines = ms.minesCount
+
   ms.board = Board.create(ms.rows, ms.cols, "-")
 
   setmetatable(ms, { __index = Minesweeper})
@@ -134,16 +138,29 @@ function Minesweeper:toggleFlag(row, col)
 
   if current == "-" then
     self.board.data[row][col] = "F"
+    self.flagsPlaced = self.flagsPlaced + 1
   elseif current == "F" then
     self.board.data[row][col] = "-"
+    self.flagsPlaced = self.flagsPlaced - 1
   end
 end
 
 function Minesweeper:run()
+  self.startTime = os.time()
   local isFirstMove = true
   local keepPlaying = true
 
   while keepPlaying do
+    local timer = 0
+    if not isFirstMove then
+        timer = os.time() - self.startTime
+    end
+
+    local remainingMines = self.minesCount - self.flagsPlaced
+    print("Bombas: " .. remainingMines)
+    print("Flags: " .. self.flagsPlaced)
+    print("Timer: " .. timer .. "s")
+
     self.board:draw()
 
     if self.openedCells == self.cellsToWin then
