@@ -10,7 +10,6 @@ function Minesweeper.create()
   print("1 - Facil")
   print("2 - Medio")
   print("3 - Dificil")
-  print("4 - Expert")
   io.write("Qual dificuldade deseja: ")
   local answer = io.read()
 
@@ -18,8 +17,6 @@ function Minesweeper.create()
     ["1"] = "easy",
     ["2"] = "medium",
     ["3"] = "hard",
-    ["4"] = "expert",
-    ["cheat"] = "expert"
   }
 
   local key = difficultyId[answer] or "easy"
@@ -32,8 +29,6 @@ function Minesweeper.create()
   end
 
   local config = gameMinesweeper.difficulties[key]
-
-  ms.isCheating = (answer == "cheat")
 
   ms.rows = config.rows
   ms.cols = config.cols
@@ -57,15 +52,13 @@ function Minesweeper:isValid(row, column)
   if row >= 1 and row <= self.rows and column >= 1 and column <= self.cols then
     return true
   end
+  return false
 end
 
 function Minesweeper:plantMines(firstRow, firstCol)
   self.mines = {}
   for i = 1, self.rows do
     self.mines[i] = {}
-    for j = 1, self.cols do
-      self.mines[i][j] = false
-    end
   end
 
   local planted = 0
@@ -75,10 +68,10 @@ function Minesweeper:plantMines(firstRow, firstCol)
     local plantRow = math.random(1, self.rows)
     local plantColumn = math.random(1, self.cols)
 
-    local firstPlayer = (plantRow >= firstRow - 1 and plantRow <= firstRow + 1) and
-                        (plantColumn >= firstCol - 1 and plantColumn <= firstCol + 1)
+    local isFirstPlay = (plantRow >= firstRow - 1 and plantRow <= firstRow + 1) and
+                      (plantColumn >= firstCol - 1 and plantColumn <= firstCol + 1)
 
-    if not self.mines[plantRow][plantColumn] then
+    if not self.mines[plantRow][plantColumn] and not isFirstPlay then
       self.mines[plantRow][plantColumn] = true
       planted = planted + 1
     end
@@ -90,13 +83,13 @@ function Minesweeper:countAround(row, column)
 
   for i = row - 1, row + 1 do
     for j = column - 1, column + 1 do
-      if self:isValid(i, j) and self.mines[i][j] then
+      if i ~= row and j ~= column and self:isValid(i, j) and self.mines[i][j] then
         count = count + 1
       end
     end
   end
 
-    return count
+  return count
 end
 
 function Minesweeper:playerRound(row, col)
@@ -168,9 +161,16 @@ function Minesweeper:run()
       break
     end
 
-    print("O - Open cell | F - Put/Remove a flag")
-    io.write("Type an action: ")
-    local action = io.read():upper()
+    local action = ""
+    while action ~= "O" and action ~= "F" do
+      print("O - Open cell | F - Put/Remove a flag")
+      io.write("Type an action: ")
+      action = io.read():upper()
+
+      if action ~= "O" and action ~= "F" then
+        print("Invalid action, try O or F")
+      end
+    end
 
     io.write("Type the row: ")
     local rowInput = io.read()
@@ -192,19 +192,25 @@ function Minesweeper:run()
 
         if self.board.data[row][col] == "F" then
           print("You can't open a cell with a flag! Remove it first")
+
         elseif self.board.data[row][col] ~= "-" then
           print("You've already played in this space!")
-        else
-          if not self:playerRound(row, col) then
-            self.board:draw()
-            print("You lost!")
-            keepPlaying = false
-          end
+
+        elseif not self:playerRound(row, col) then
+          self.board:draw()
+          print("You lost!")
+          keepPlaying = false
         end
+
       elseif action == "F" then
-        self:toggleFlag(row, col)
-      else
-        print("Invalid Action (O or F)")
+        local isAlreadyFlag = (self.board.data[row][col] == "F")
+
+        if self.flagsPlaced < self.minesCount or isAlreadyFlag then
+          self:toggleFlag(row, col)
+        else
+          print("You can't put more flags than the number of mines planted")
+          io.read()
+        end
       end
     else
       print("Invalid Coordinates")
