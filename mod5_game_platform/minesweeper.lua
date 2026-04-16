@@ -83,7 +83,7 @@ function Minesweeper:countAround(row, column)
 
   for i = row - 1, row + 1 do
     for j = column - 1, column + 1 do
-      if i ~= row and j ~= column and self:isValid(i, j) and self.mines[i][j] then
+      if self:isValid(i, j) and self.mines[i][j] then
         count = count + 1
       end
     end
