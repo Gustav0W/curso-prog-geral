@@ -17,44 +17,66 @@ function setupRootElement()
   return root
 end
 
-function table.tostring(t, maxDepth, indent)
+local function isArray(t)
+  local count = 0
+  for index, _ in pairs(t) do
+    count = count + 1
+  end
+
+  return count > 0 and count == #t
+end
+
+function table.tostring(t, maxDepth, indent, alreadySeen)
+  alreadySeen = alreadySeen or {}
+
+  if alreadySeen[t] then
+    return string.format("%q", tostring(t))
+  end
+  alreadySeen[t] = true
+
   if type(t) ~= "table" then
     if type(t) == "string" then
-      return '"' .. t .. '"'
+      return string.format("%q", t)
     end
-    return tostring(t)
+    return string.format("%q", tostring(t))
   end
 
   if maxDepth < 0 then
-    return '"' .. tostring(t) .. '"'
+    return string.format("%q", tostring(t))
   end
 
-  local stringTable = "{\n"
+  if type(t) == "table" then
+    local isArray = isArray(t)
+  end
+
+  local stringTable = {}
+  table.insert(stringTable, "{\n")
 
   local subIndent = indent .. "  "
 
   for key, value in pairs(t) do
-    stringTable = stringTable .. indent
+    table.insert(stringTable, indent)
 
     if type(key) ~= "number" then
       if type(key) == "string" and string.find(key, " ") then
-        stringTable = stringTable .. '["' .. key .. '"]' .. " = "
+        table.insert(stringTable, string.format("[%q] = ", key))
       else
-        stringTable = stringTable .. key .. " = "
+        table.insert(stringTable, string.format("%s = ", key))
       end
     end
 
-    if key == "parent" then
-      value = tostring(value)
-    end
-    local subTableString = table.tostring(value, maxDepth - 1, subIndent)
+    local subTableString = table.tostring(value, maxDepth - 1, subIndent, alreadySeen)
+    table.insert(alreadySeen, value)
 
-    stringTable = stringTable .. subTableString .. ",\n"
+    table.insert(stringTable, subTableString .. ",\n")
   end
-    local fixIndent = string.sub(indent, 1, #indent - 2)
-    stringTable = stringTable .. fixIndent .. "}"
 
-    return stringTable
+    local fixIndent = string.sub(indent, 1, #indent - 2)
+    table.insert(stringTable, fixIndent .. "}")
+
+    local result = table.concat(stringTable)
+
+    return result
 end
 
 function main()
